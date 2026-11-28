@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Jardim Virtual - Galeria de Arte</title>
+    <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+    <script src="https://unpkg.com/aframe-environment-component@1.3.3/dist/aframe-environment-component.min.js"></script>
+    
+    <style>
+        /* Estilos da Tela de Entrada (Portões do Jardim) */
+        #welcome-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, rgba(15, 35, 20, 0.95), rgba(8, 20, 12, 0.98));
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-align: center;
+            padding: 20px;
+            overflow: hidden;
+            transition: opacity 0.6s ease;
+        }
+
+        /* Camada decorativa das linhas/grades amarelas do portão */
+        #gate-bars {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 1;
+            background-image:
+                linear-gradient(
+                    to right,
+                    transparent 0%,
+                    transparent calc(50% - 6px),
+                    rgba(250, 204, 21, 0.55) calc(50% - 6px),
+                    rgba(253, 224, 71, 0.85) 50%,
+                    rgba(250, 204, 21, 0.55) calc(50% + 6px),
+                    transparent calc(50% + 6px),
+                    transparent 100%
+                );
+            background-size: 76px 100%;
+            background-repeat: repeat-x;
+            box-shadow:
+                inset 0 14px 0 rgba(250, 204, 21, 0.55),
+                inset 0 -14px 0 rgba(250, 204, 21, 0.55);
+            transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
+        }
+
+        /* Travessas horizontais discretas amarelas do portão */
+        #gate-bars::before,
+        #gate-bars::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 6px;
+            background: linear-gradient(
+                90deg,
+                rgba(250, 204, 21, 0.25),
+                rgba(253, 224, 71, 0.75),
+                rgba(250, 204, 21, 0.25)
+            );
+            box-shadow: 0 0 12px rgba(250, 204, 21, 0.3);
+        }
+        #gate-bars::before {
+            top: 16%;
+        }
+        #gate-bars::after {
+            bottom: 16%;
+        }
+
+        #welcome-screen.opening #gate-bars {
+            transform: translateY(-100%);
+            opacity: 0;
+        }
+
+        #welcome-content {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: rgba(8, 26, 14, 0.72);
+            padding: 36px 28px;
+            border-radius: 24px;
+            border: 1.5px solid rgba(250, 204, 21, 0.45);
+            box-shadow: 0 12px 35px rgba(0, 0, 0, 0.55);
+        }
+
+        #welcome-screen h1 {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            color: #f0fdf4;
+            text-shadow: 0 3px 6px rgba(0, 0, 0, 0.6);
+            letter-spacing: 1px;
+        }
+        #welcome-screen p {
+            font-size: 1.25rem;
+            margin-bottom: 35px;
+            color: #bbf7d0;
+            max-width: 500px;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+        }
+        #enter-btn {
+            background-color: #22c55e;
+            color: white;
+            border: 2px solid rgba(253, 224, 71, 0.75);
+            padding: 16px 40px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(34, 197, 94, 0.4);
+            transition: background-color 0.3s, transform 0.2s, box-shadow 0.3s;
+        }
+        #enter-btn:hover {
+            background-color: #16a34a;
+            transform: scale(1.06);
+            box-shadow: 0 8px 25px rgba(22, 163, 74, 0.6);
+        }
+
+        /* Botão de Som da Natureza no canto superior direito */
+        #sound-toggle-btn {
+            position: fixed;
+            top: 16px;
+            right: 16px;
+            z-index: 9300;
+            background: rgba(5, 46, 22, 0.9);
+            color: #bbf7d0;
+            border: 1.5px solid rgba(34, 197, 94, 0.75);
+            border-radius: 22px;
+            padding: 9px 16px;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+            transition: background-color 0.2s, transform 0.15s;
+        }
+        #sound-toggle-btn:hover {
+            background: #16a34a;
+            color: #ffffff;
+            transform: scale(1.03);
+        }
+
+        /* Dica discreta de movimentação na tela */
+        #controls-hud {
+            position: fixed;
+            bottom: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(5, 46, 22, 0.85);
+            color: #bbf7d0;
+            border: 1px solid rgba(34, 197, 94, 0.5);
+            padding: 8px 18px;
+            border-radius: 20px;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-size: 0.9rem;
+            z-index: 9000;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        /* Direcional por toque / botões na tela (ideal para celular/tablet) */
+        #mobile-controls {
+            position: fixed;
+            bottom: 58px;
+            left: 18px;
+            z-index: 9200;
+            display: grid;
+            grid-template-columns: repeat(3, 50px);
+            grid-template-rows: repeat(3, 50px);
+            gap: 6px;
+            user-select: none;
+            touch-action: none;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .walk-btn {
+            background: rgba(5, 46, 22, 0.88);
+            color: #f0fdf4;
+            border: 1.5px solid rgba(34, 197, 94, 0.75);
+            border-radius: 12px;
+            font-size: 1.25rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+            -webkit-tap-highlight-color: transparent;
+        }
+        .walk-btn:active,
+        .walk-btn.pressed {
+            background: #16a34a;
+            transform: scale(0.95);
+        }
+        #btn-walk-up    { grid-column: 2; grid-row: 1; }
+        #btn-walk-left  { grid-column: 1; grid-row: 2; }
+        #btn-walk-down  { grid-column: 2; grid-row: 3; }
+        #btn-walk-right { grid-column: 3; grid-row: 2; }
+
+        @media (max-width: 600px) {
+            #welcome-screen h1 {
+                font-size: 2.1rem;
+            }
+            #welcome-content {
+                padding: 26px 18px;
+            }
+            #gate-bars {
+                background-size: 52px 100%;
+            }
+            #sound-toggle-btn {
+                top: 12px;
+                right: 12px;
+                padding: 7px 13px;
+                font-size: 0.82rem;
+            }
+            #controls-hud {
+                font-size: 0.78rem;
+                padding: 6px 12px;
+            }
+            #mobile-controls {
+                bottom: 54px;
+                left: 14px;
+                grid-template-columns: repeat(3, 46px);
+                grid-template-rows: repeat(3, 46px);
+            }
+        }
+
+        /* Modal do Player de Vídeo (Obra 6 - Serigrafia) */
+        #video-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(5, 20, 10, 0.88);
+            z-index: 10000;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        #video-modal.active {
+            display: flex;
+        }
+        #video-modal-box {
+            position: relative;
+            width: 100%;
+            max-width: 420px;
+            aspect-ratio: 9 / 16;
+            max-height: 85vh;
+            background: #000;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
+            border: 2px solid #22c55e;
+        }
+        #video-modal iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+        #close-video-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 2;
+            background: rgba(5, 46, 22, 0.9);
+            color: #bbf7d0;
+            border: 1px solid #22c55e;
+            border-radius: 20px;
+            padding: 6px 14px;
+            font-size: 0.95rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        #close-video-btn:hover {
+            background: #16a34a;
+            color: #fff;
+        }
+    </style>
+
+    <script>
+      /* Gerador procedural de sons de natureza (vento suave, pássaros e abelhas) */
+      var natureAudio = (function () {
+        var ctx = null;
+        var masterGain = null;
+        var isPlaying = false;
+        var birdTimer = null;
+        var beeTimer = null;
+
+        function createNoiseBuffer(audioCtx, seconds) {
+          var length = audioCtx.sampleRate * seconds;
+          var buffer = audioCtx.createBuffer(1, length, audioCtx.sampleRate);
+          var data = buffer.getChannelData(0);
+          var lastOut = 0;
+          for (var i = 0; i < length; i++) {
+            var white = Math.random() * 2 - 1;
+            data[i] = (lastOut + 0.03 * white) / 1.03;
+            lastOut = data[i];
+            data[i] *= 2.8;
+          }
+          return buffer;
+        }
+
+        function setupWind(audioCtx, dest) {
+          var noiseBuffer = createNoiseBuffer(audioCtx, 6);
+          var windSource = audioCtx.createBufferSource();
+          windSource.buffer = noiseBuffer;
+          windSource.loop = true;
+
+          var windFilter = audioCtx.createBiquadFilter();
+          windFilter.type = 'bandpass';
+          windFilter.frequency.value = 340;
+          windFilter.Q.value = 1.4;
+
+          var windGain = audioCtx.createGain();
+          windGain.gain.value = 0.09;
+
+          var lfo = audioCtx.createOscillator();
+          lfo.type = 'sine';
+          lfo.frequency.value = 0.14;
+
+          var lfoGain = audioCtx.createGain();
+          lfoGain.gain.value = 130;
+
+          lfo.connect(lfoGain);
+          lfoGain.connect(windFilter.frequency);
+
+          windSource.connect(windFilter);
+          windFilter.connect(windGain);
+          windGain.connect(dest);
+
+          windSource.start();
+          lfo.start();
+        }
+
+        function triggerBirdChirp() {
+          if (!isPlaying || !ctx || !masterGain || ctx.state !== 'running') return;
+
+          var now = ctx.currentTime;
+          var notes = Math.random() < 0.55 ? 2 : 1;
+          var baseFreq = 1850 + Math.random() * 1450;
+
+          for (var n = 0; n < notes; n++) {
+            var start = now + n * (0.13 + Math.random() * 0.08);
+            var dur = 0.07 + Math.random() * 0.07;
+
+            var osc = ctx.createOscillator();
+            var gain = ctx.createGain();
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(baseFreq, start);
+            osc.frequency.exponentialRampToValueAtTime(baseFreq * (1.18 + Math.random() * 0.22), start + dur * 0.55);
+            osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.92, start + dur);
+
+            gain.gain.setValueAtTime(0.0001, start);
+            gain.gain.linearRampToValueAtTime(0.022 + Math.random() * 0.015, start + 0.018);
+            gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+            osc.connect(gain);
+            gain.connect(masterGain);
+
+            osc.start(start);
+            osc.stop(start + dur + 0.02);
+          }
+
+          birdTimer = setTimeout(triggerBirdChirp, 1600 + Math.random() * 3400);
+        }
+
+        function triggerBeeBuzz() {
+          if (!isPlaying || !ctx || !masterGain || ctx.state !== 'running') return;
+
+          var now = ctx.currentTime;
+          var dur = 0.75 + Math.random() * 1.1;
+          var buzzFreq = 195 + Math.random() * 55;
+
+          var osc = ctx.createOscillator();
+          var filter = audioCtxFilter(ctx, buzzFreq * 2.2);
+          var gain = ctx.createGain();
+          var tremolo = ctx.createOscillator();
+          var tremoloGain = ctx.createGain();
+
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(buzzFreq, now);
+          osc.frequency.linearRampToValueAtTime(buzzFreq * (0.94 + Math.random() * 0.12), now + dur);
+
+          tremolo.type = 'sine';
+          tremolo.frequency.value = 26 + Math.random() * 10;
+          tremoloGain.gain.value = 0.008;
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.014, now + dur * 0.35);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+          tremolo.connect(tremoloGain);
+          tremoloGain.connect(gain.gain);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(masterGain);
+
+          osc.start(now);
+          tremolo.start(now);
+          osc.stop(now + dur + 0.03);
+          tremolo.stop(now + dur + 0.03);
+
+          beeTimer = setTimeout(triggerBeeBuzz, 2600 + Math.random() * 4500);
+        }
+
+        function audioCtxFilter(audioCtx, freq) {
+          var biquad = audioCtx.createBiquadFilter();
+          biquad.type = 'lowpass';
+          biquad.frequency.value = freq;
+          return biquad;
+        }
+
+        function updateButtonLabel() {
+          var btn = document.getElementById('sound-toggle-btn');
+          if (!btn) return;
+          btn.textContent = isPlaying ? '🌿 Som: Ligado' : '🔇 Som: Desligado';
+        }
+
+        function start() {
+          var AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+
+          if (!ctx) {
+            ctx = new AudioCtx();
+            masterGain = ctx.createGain();
+            masterGain.gain.value = 0.75;
+            masterGain.connect(ctx.destination);
+            setupWind(ctx, masterGain);
+          }
+
+          if (ctx.state === 'suspended') {
+            ctx.resume();
+          }
+
+          isPlaying = true;
+          if (masterGain && ctx) {
+            masterGain.gain.setTargetAtTime(0.75, ctx.currentTime, 0.25);
+          }
+
+          clearTimeout(birdTimer);
+          clearTimeout(beeTimer);
+          birdTimer = setTimeout(triggerBirdChirp, 600);
+          beeTimer = setTimeout(triggerBeeBuzz, 1200);
+          updateButtonLabel();
+        }
+
+        function stop() {
+          isPlaying = false;
+          clearTimeout(birdTimer);
+          clearTimeout(beeTimer);
+          if (masterGain && ctx) {
+            masterGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.15);
+          }
+          updateButtonLabel();
+        }
+
+        function toggle() {
+          if (isPlaying) {
+            stop();
+          } else {
+            start();
+          }
+        }
+
+        return {
+          start: start,
+          stop: stop,
+          toggle: toggle
+        };
+      })();
+
+      function enterGarden() {
+        natureAudio.start();
+        var screen = document.getElementById('welcome-screen');
+        screen.classList.add('opening');
+        screen.style.opacity = '0';
+        setTimeout(function() {
+          screen.style.display = 'none';
+        }, 650);
+      }
+
+      /* Estado compartilhado para botões de toque na tela */
+      var touchWalkState = {
+        up: false,
+        down: false,
+        left: false,
+        right: false
+      };
+
+      function setupTouchWalkButtons() {
+        var mapping = [
+          { id: 'btn-walk-up', key: 'up' },
+          { id: 'btn-walk-down', key: 'down' },
+          { id: 'btn-walk-left', key: 'left' },
+          { id: 'btn-walk-right', key: 'right' }
+        ];
+
+        mapping.forEach(function (item) {
+          var btn = document.getElementById(item.id);
+          if (!btn) return;
+
+          var press = function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            touchWalkState[item.key] = true;
+            btn.classList.add('pressed');
+          };
+
+          var release = function (e) {
+            if (e) {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+            touchWalkState[item.key] = false;
+            btn.classList.remove('pressed');
+          };
+
+          btn.addEventListener('pointerdown', press);
+          btn.addEventListener('pointerup', release);
+          btn.addEventListener('pointerleave', release);
+          btn.addEventListener('pointercancel', release);
+        });
+
+        window.addEventListener('pointerup', function () {
+          touchWalkState.up = false;
+          touchWalkState.down = false;
+          touchWalkState.left = false;
+          touchWalkState.right = false;
+          document.querySelectorAll('.walk-btn.pressed').forEach(function (el) {
+            el.classList.remove('pressed');
+          });
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', setupTouchWalkButtons);
+
+      /* Gera pétalas ao redor do centro da flor e folhinhas no caule */
+      AFRAME.registerComponent('flower-decor', {
+        schema: {
+          petalColor: {type: 'string', default: '#FFFFFF'},
+          petalCount: {type: 'int', default: 8},
+          petalRadius: {type: 'number', default: 0.42},
+          petalSize: {type: 'number', default: 0.16},
+          centerY: {type: 'number', default: 2.2},
+          leafColor: {type: 'string', default: '#2e7d32'}
+        },
+        init: function () {
+          var data = this.data;
+          var el = this.el;
+
+          for (var i = 0; i < data.petalCount; i++) {
+            var angle = (i / data.petalCount) * Math.PI * 2;
+            var px = Math.cos(angle) * data.petalRadius;
+            var pz = Math.sin(angle) * data.petalRadius;
+
+            var petal = document.createElement('a-sphere');
+            petal.setAttribute('color', data.petalColor);
+            petal.setAttribute('roughness', '0.55');
+            petal.setAttribute('scale', (data.petalSize * 1.15) + ' ' + (data.petalSize * 0.45) + ' ' + (data.petalSize * 0.75));
+            petal.setAttribute('position', px.toFixed(3) + ' ' + data.centerY + ' ' + pz.toFixed(3));
+            petal.setAttribute('rotation', '0 ' + (-angle * 180 / Math.PI).toFixed(1) + ' 18');
+            el.appendChild(petal);
+          }
+
+          var leafConfigs = [
+            { pos: '0.16 1.05 0', rot: '0 0 -38' },
+            { pos: '-0.16 1.35 0', rot: '0 180 -35' }
+          ];
+          leafConfigs.forEach(function (cfg) {
+            var leaf = document.createElement('a-sphere');
+            leaf.setAttribute('color', data.leafColor);
+            leaf.setAttribute('roughness', '0.65');
+            leaf.setAttribute('scale', '0.24 0.04 0.12');
+            leaf.setAttribute('position', cfg.pos);
+            leaf.setAttribute('rotation', cfg.rot);
+            el.appendChild(leaf);
+          });
+        }
+      });
+
+      /* Balanço suave e orgânico para deixar as flores mais vivas */
+      AFRAME.registerComponent('gentle-sway', {
+        schema: {
+          amplitude: {type: 'number', default: 0.035},
+          speed: {type: 'number', default: 1.6},
+          phase: {type: 'number', default: 0}
+        },
+        init: function () {
+          this.baseRotZ = this.el.object3D.rotation.z;
+          this.baseRotX = this.el.object3D.rotation.x;
+        },
+        tick: function (time) {
+          var t = (time / 1000) * this.data.speed + this.data.phase;
+          this.el.object3D.rotation.z = this.baseRotZ + Math.sin(t) * this.data.amplitude;
+          this.el.object3D.rotation.x = this.baseRotX + Math.cos(t * 0.8) * (this.data.amplitude * 0.6);
+        }
+      });
+
+      /* Permite caminhar livremente pelo jardim usando WASD, setas ou botões de toque */
+      AFRAME.registerComponent('wasd-walk', {
+        schema: {
+          speed: {type: 'number', default: 4.5},
+          bounds: {type: 'number', default: 12}
+        },
+        init: function () {
+          this.keys = {};
+          this.forward = new THREE.Vector3();
+          this.right = new THREE.Vector3();
+          this.moveDir = new THREE.Vector3();
+
+          var self = this;
+          this.onKeyDown = function (e) {
+            self.keys[e.code] = true;
+          };
+          this.onKeyUp = function (e) {
+            self.keys[e.code] = false;
+          };
+          this.onBlur = function () {
+            self.keys = {};
+          };
+
+          window.addEventListener('keydown', this.onKeyDown);
+          window.addEventListener('keyup', this.onKeyUp);
+          window.addEventListener('blur', this.onBlur);
+        },
+        remove: function () {
+          window.removeEventListener('keydown', this.onKeyDown);
+          window.removeEventListener('keyup', this.onKeyUp);
+          window.removeEventListener('blur', this.onBlur);
+        },
+        tick: function (time, timeDelta) {
+          if (!timeDelta) return;
+
+          var keys = this.keys;
+          var zInput = 0;
+          var xInput = 0;
+
+          if (keys['KeyW'] || keys['ArrowUp'] || touchWalkState.up) zInput -= 1;
+          if (keys['KeyS'] || keys['ArrowDown'] || touchWalkState.down) zInput += 1;
+          if (keys['KeyA'] || keys['ArrowLeft'] || touchWalkState.left) xInput -= 1;
+          if (keys['KeyD'] || keys['ArrowRight'] || touchWalkState.right) xInput += 1;
+
+          if (zInput === 0 && xInput === 0) return;
+
+          var yaw = this.el.object3D.rotation.y;
+          this.forward.set(-Math.sin(yaw), 0, -Math.cos(yaw)).normalize();
+          this.right.set(Math.cos(yaw), 0, -Math.sin(yaw)).normalize();
+
+          this.moveDir.set(0, 0, 0);
+          this.moveDir.addScaledVector(this.forward, -zInput);
+          this.moveDir.addScaledVector(this.right, xInput);
+          if (this.moveDir.lengthSq() > 0) {
+            this.moveDir.normalize();
+          }
+
+          var dt = timeDelta / 1000;
+          var pos = this.el.object3D.position;
+          pos.x += this.moveDir.x * this.data.speed * dt;
+          pos.z += this.moveDir.z * this.data.speed * dt;
+
+          var maxR = this.data.bounds;
+          pos.x = Math.max(-maxR, Math.min(maxR, pos.x));
+          pos.z = Math.max(-maxR, Math.min(maxR, pos.z));
+        }
+      });
+
+      function openVideoModal(embedUrl) {
+        natureAudio.stop();
+        var modal = document.getElementById('video-modal');
+        var iframe = document.getElementById('yt-player-frame');
+        iframe.src = embedUrl;
+        modal.classList.add('active');
+      }
+
+      function closeVideoModal() {
+        var modal = document.getElementById('video-modal');
+        var iframe = document.getElementById('yt-player-frame');
+        modal.classList.remove('active');
+        iframe.src = '';
+      }
+
+      AFRAME.registerComponent('open-video-modal', {
+        schema: {
+          url: {type: 'string'}
+        },
+        init: function () {
+          var el = this.el;
+          var url = this.data.url;
+          el.addEventListener('click', function (evt) {
+            evt.stopPropagation();
+            openVideoModal(url);
+          });
+        }
+      });
+
+      /* Ajusta automaticamente width e height do plano à proporção real da imagem */
+      AFRAME.registerComponent('fit-aspect', {
+        schema: {
+          mediaSelector: {type: 'string'},
+          maxWidth: {type: 'number', default: 2.2},
+          maxHeight: {type: 'number', default: 2.2}
+        },
+        init: function () {
+          var el = this.el;
+          var data = this.data;
+          var media = document.querySelector(data.mediaSelector);
+          if (!media) return;
+
+          var applyAspect = function () {
+            if (!media.naturalWidth || !media.naturalHeight) return;
+            var ratio = media.naturalWidth / media.naturalHeight;
+            var width = data.maxWidth;
+            var height = width / ratio;
+
+            if (height > data.maxHeight) {
+              height = data.maxHeight;
+              width = height * ratio;
+            }
+
+            el.setAttribute('width', width.toFixed(3));
+            el.setAttribute('height', height.toFixed(3));
+          };
+
+          if (media.complete && media.naturalWidth) {
+            applyAspect();
+          } else {
+            media.addEventListener('load', applyAspect);
+          }
+        }
+      });
+
+      AFRAME.registerComponent('toggle-popup', {
+        schema: {
+          targetId: {type: 'string'}
+        },
+        init: function () {
+          var el = this.el;
+          var target = document.querySelector(this.data.targetId);
+          var isOpen = false;
+          var hideTimeout = null;
+
+          if (!target) return;
+
+          el.addEventListener('click', function (evt) {
+            evt.stopPropagation();
+            isOpen = !isOpen;
+
+            if (hideTimeout) {
+              clearTimeout(hideTimeout);
+              hideTimeout = null;
+            }
+
+            target.removeAttribute('animation__open');
+            target.removeAttribute('animation__close');
+
+            if (isOpen) {
+              target.setAttribute('visible', true);
+              target.setAttribute('animation__open', {
+                property: 'scale',
+                from: '0 0 0',
+                to: '1 1 1',
+                dur: 350,
+                easing: 'easeOutQuad'
+              });
+            } else {
+              target.setAttribute('animation__close', {
+                property: 'scale',
+                from: '1 1 1',
+                to: '0 0 0',
+                dur: 250,
+                easing: 'easeInQuad'
+              });
+              hideTimeout = setTimeout(function() {
+                target.setAttribute('visible', false);
+              }, 260);
+            }
+          });
+        }
+      });
+    </script>
+</head>
+<body>
+    <!-- Tela de Entrada (Portões do Jardim) -->
+    <div id="welcome-screen">
+        <div id="gate-bars" aria-hidden="true"></div>
+        <div id="welcome-content">
+            <h1>Bem-vindo ao jardim da arte</h1>
+            <p>Explore as 8 flores mágicas ao seu redor, descubra as obras e clique no carrinho de jardinagem para conhecer o criador!</p>
+            <button id="enter-btn" onclick="enterGarden()">Entrar no Jardim</button>
+        </div>
+    </div>
+
+    <!-- Botão para ligar ou desligar o som ambiente da natureza -->
+    <button id="sound-toggle-btn" type="button" onclick="natureAudio.toggle()">🔇 Som: Desligado</button>
+
+    <!-- Botões de caminhada por toque / clique na tela -->
+    <div id="mobile-controls" aria-label="Controles de caminhada">
+        <button id="btn-walk-up" class="walk-btn" type="button" aria-label="Frente">▲</button>
+        <button id="btn-walk-left" class="walk-btn" type="button" aria-label="Esquerda">◀</button>
+        <button id="btn-walk-down" class="walk-btn" type="button" aria-label="Trás">▼</button>
+        <button id="btn-walk-right" class="walk-btn" type="button" aria-label="Direita">▶</button>
+    </div>
+
+    <!-- Dica de controles -->
+    <div id="controls-hud">Botões / WASD / Setas para andar • Arraste para olhar • Toque nas flores</div>
+
+    <!-- Player em Modal para o Vídeo da Obra 6 -->
+    <div id="video-modal" onclick="closeVideoModal()">
+        <div id="video-modal-box" onclick="event.stopPropagation()">
+            <button id="close-video-btn" onclick="closeVideoModal()">Fechar ✕</button>
+            <iframe id="yt-player-frame" src="" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+        </div>
+    </div>
+
+    <a-scene>
+        <!-- Assets com as imagens das obras -->
+        <a-assets>
+            <img id="art1" src="https://lh3.googleusercontent.com/d/1ytzpO6cWa_pnVJ7XVPU5QgV8cn3_mogp" crossorigin="anonymous">
+            <img id="art2" src="https://lh3.googleusercontent.com/d/1KJy9ILZwRk4etZ2Hm8JMdtpbyBHJwcDy" crossorigin="anonymous">
+            <img id="art3" src="https://lh3.googleusercontent.com/d/1XNDrlnQqvOMM7OANUybTp-wts8H15cuQ" crossorigin="anonymous">
+            <img id="art4" src="https://lh3.googleusercontent.com/d/1qTaVLR9bWpuoUWzTw2YdT9lIRYx1B368" crossorigin="anonymous">
+            <img id="art5" src="https://lh3.googleusercontent.com/d/1ZGyrl8l1itFv85USx_v1Yi-sGf7KSmv5" crossorigin="anonymous">
+            <img id="art7" src="https://lh3.googleusercontent.com/d/1ieBbLCaG0NFbf02-9jYc5RtFKrWUHx58" crossorigin="anonymous">
+            <img id="art8" src="https://lh3.googleusercontent.com/d/1Kc9g7eK-6aJy4bI_CuTNTkfGpTM3LgIL" crossorigin="anonymous">
+        </a-assets>
+
+        <!-- Ambiente de Jardim/Floresta -->
+        <a-entity environment="preset: forest; groundColor: #2d5a27; groundColor2: #1e3f1a; dressing: trees; dressingAmount: 40; lighting: point;"></a-entity>
+
+        <!-- Câmera com caminhada (Botões / WASD / Setas), olhar e cursor -->
+        <a-entity camera position="0 1.6 0" look-controls wasd-walk="speed: 4.5; bounds: 12">
+            <a-entity cursor="rayOrigin: mouse" raycaster="objects: .clickable"></a-entity>
+        </a-entity>
+
+        <!-- Iluminação geral -->
+        <a-light type="directional" intensity="0.8" position="1 4 2"></a-light>
+        <a-light type="ambient" intensity="0.5"></a-light>
+
+        <!-- ================= CARRINHO DE JARDINAGEM (CRIADOR) ================= -->
+        <a-entity position="-1.8 0 -3.8" rotation="0 150 0">
+            <!-- Fundo e bordas da caçamba -->
+            <a-box class="clickable" toggle-popup="targetId: #creator-panel" position="0 0.42 0" width="0.86" height="0.1" depth="1.26" color="#7c3f12" roughness="0.7"></a-box>
+            <a-box class="clickable" toggle-popup="targetId: #creator-panel" position="-0.39 0.56 0" width="0.08" height="0.28" depth="1.26" color="#8B4513" roughness="0.7"></a-box>
+            <a-box class="clickable" toggle-popup="targetId: #creator-panel" position="0.39 0.56 0" width="0.08" height="0.28" depth="1.26" color="#8B4513" roughness="0.7"></a-box>
+            <a-box class="clickable" toggle-popup="targetId: #creator-panel" position="0 0.56 -0.59" width="0.86" height="0.28" depth="0.08" color="#8B4513" roughness="0.7"></a-box>
+            <a-box class="clickable" toggle-popup="targetId: #creator-panel" position="0 0.56 0.59" width="0.86" height="0.28" depth="0.08" color="#8B4513" roughness="0.7"></a-box>
+
+            <!-- Terra e pequeno vasinho decorativo no carrinho -->
+            <a-box position="0 0.48 0" width="0.72" height="0.04" depth="1.1" color="#3e2723" roughness="0.95"></a-box>
+            <a-cone position="0.12 0.58 -0.15" radius-bottom="0.08" radius-top="0.11" height="0.16" color="#c2593f" roughness="0.8"></a-cone>
+            <a-sphere position="0.12 0.71 -0.15" radius="0.08" color="#2e7d32" roughness="0.7"></a-sphere>
+            <a-sphere position="0.12 0.77 -0.15" radius="0.045" color="#f472b6"></a-sphere>
+
+            <!-- Rodas maiores e mais detalhadas -->
+            <a-cylinder position="0 0.32 -0.66" radius="0.32" height="0.11" rotation="0 0 90" color="#2b2b2b" roughness="0.8"></a-cylinder>
+            <a-cylinder position="0 0.32 -0.66" radius="0.12" height="0.125" rotation="0 0 90" color="#a16207" metalness="0.3" roughness="0.5"></a-cylinder>
+
+            <!-- Pernas/apoios frontais -->
+            <a-box position="-0.32 0.16 0.5" width="0.08" height="0.32" depth="0.08" color="#5c4033" roughness="0.8"></a-box>
+            <a-box position="0.32 0.16 0.5" width="0.08" height="0.32" depth="0.08" color="#5c4033" roughness="0.8"></a-box>
+
+            <!-- Alça / cabo em formato de U -->
+            <a-cylinder position="-0.35 0.52 0.95" radius="0.035" height="0.72" rotation="22 0 0" color="#D2B48C" roughness="0.7"></a-cylinder>
+            <a-cylinder position="0.35 0.52 0.95" radius="0.035" height="0.72" rotation="22 0 0" color="#D2B48C" roughness="0.7"></a-cylinder>
+            <a-cylinder position="0 0.65 1.24" radius="0.035" height="0.77" rotation="0 0 90" color="#bc986a" roughness="0.7"></a-cylinder>
+
+            <!-- Pazinha de jardinagem apoiada -->
+            <a-cylinder position="-0.15 0.65 0.05" radius="0.02" height="0.85" rotation="35 0 18" color="#A0522D"></a-cylinder>
+            <a-box position="-0.18 0.85 0.32" width="0.14" height="0.02" depth="0.18" rotation="35 0 18" color="#9ca3af" metalness="0.4" roughness="0.4"></a-box>
+        </a-entity>
+
+        <!-- Painel Informativo do Criador -->
+        <a-entity id="creator-panel" position="-1.8 2.45 -3.8" rotation="0 25 0" visible="false" scale="0 0 0">
+            <a-plane width="2.7" height="2.5" color="#052e16" opacity="0.95" material="side: double"></a-plane>
+            <a-text
+                value="Ola! Meu nome e Eduarda,&#10;sou estudante de Design Grafico&#10;e este jardim reune as obras&#10;que mais gostei de produzir e&#10;que tiveram os resultados de&#10;que mais me orgulhei durante&#10;este semestre.&#10;&#10;Espero que voces gostem das&#10;minhas &quot;flores&quot; tanto quanto&#10;eu gostei de &quot;planta-las&quot; e&#10;ve-las crescer ao longo dessa&#10;jornada."
+                align="center"
+                width="2.4"
+                line-height="46"
+                position="0 0 0.02"
+                color="#bbf7d0"
+                scale="0.95 0.95 0.95">
+            </a-text>
+        </a-entity>
+
+        <!-- ================= 1. MARGARIDA ================= -->
+        <a-entity position="0 0 -4" rotation="0 180 0" gentle-sway="phase: 0.2" flower-decor="petalColor: #ffffff; petalCount: 10; petalRadius: 0.42; petalSize: 0.16; centerY: 2.2; leafColor: #2e8b57">
+            <a-cylinder position="0 1 0" radius="0.065" height="2" color="#228B22" roughness="0.7"></a-cylinder>
+            <a-sphere class="clickable" toggle-popup="targetId: #obra1" position="0 2.2 0" radius="0.32" color="#FFD700" roughness="0.5"></a-sphere>
+            <a-box class="clickable" toggle-popup="targetId: #panel1" width="0.3" height="0.15" depth="0.03" color="#16a34a" position="0 1.1 -0.25" rotation="0 0 20">
+                <a-text value="info" align="center" color="#FFF" scale="0.6 0.6 0.6" position="0 0 -0.02" rotation="0 180 0"></a-text>
+            </a-box>
+        </a-entity>
+        <a-plane id="obra1" fit-aspect="mediaSelector: #art1; maxWidth: 1.9; maxHeight: 2.1" material="src: #art1; side: double; shader: flat" position="0 2.15 -2.8" rotation="0 0 0" width="2.0" height="2.6" visible="false" scale="0 0 0"></a-plane>
+        <a-entity id="panel1" position="0 3.35 -2.8" rotation="0 0 0" visible="false" scale="0 0 0">
+            <a-plane width="2.55" height="1.55" color="#052e16" opacity="0.92" material="side: double"></a-plane>
+            <a-text
+                value="Quatro Imagens com Tecnicas Diferentes&#10;&#10;Esta obra foi baseada na criacao de quatro&#10;desenhos, cada um utilizando uma tecnica&#10;diferente. As tecnicas que escolhi foram:&#10;lapis de cor, carvao, guache e aguada.&#10;Foi uma experiencia interessante explorar&#10;diferentes materiais e formas de&#10;expressao artistica."
+                align="center"
+                width="2.3"
+                line-height="42"
+                position="0 0 0.02"
+                color="#bbf7d0"
+                scale="0.9 0.9 0.9">
+            </a-text>
+        </a-entity>
+
+        <!-- ================= 2. GIRASSOL ================= -->
+        <a-entity position="2.8 0 -2.8" rotation="0 135 0" gentle-sway="phase: 0.9" flower-decor="petalColor: #facc15; petalCount: 12; petalRadius: 0.52; petalSize: 0.18; centerY: 2.2; leafColor: #1e5631">
+            <a-cylinder position="0 1 0" radius="0.075" height="2" color="#1E5631" roughness="0.7"></a-cylinder>
+            <a-cylinder class="clickable" toggle-popup="targetId: #obra2" position="0 2.2 0" radius="0.42" height="0.16" color="#5C4033" roughness="0.85"></a-cylinder>
+            <a-box class="clickable" toggle-popup="targetId: #panel2" width="0.3" height="0.15" depth="0.03" color="#16a34a" position="0 1.1 -0.25" rotation="0 0 20">
+                <a-text value="info" align="center" color="#FFF" scale="0.6 0.6 0.6" position="0 0 -0.02" rotation="0 180 0"></a-text>
+            </a-box>
+        </a-entity>
+        <a-plane id="obra2" fit-aspect="mediaSelector: #art2; maxWidth: 1.85; maxHeight: 1.85" material="src: #art2; side: double; shader: flat" position="2.2 2.0 -2.2" rotation="0 -45 0" width="1.4" height="0.9" visible="false" scale="0 0 0"></a-plane>
+        <a-entity id="panel2" position="2.2 3.15 -2.2" rotation="0 -45 0" visible="false" scale="0 0 0">
+            <a-plane width="2.8" height="1.8" color="#052e16" opacity="0.95" material="side: double"></a-plane>
+            <a-text
+                value="Linha do Tempo&#10;&#10;Esta obra foi desenvolvida a partir da escolha&#10;de artistas e pessoas que me inspiram. A proposta&#10;era registrar quando conheci cada uma delas e&#10;selecionar imagens que me remetessem a essas&#10;referencias. Com o auxilio da inteligencia&#10;artificial, essas imagens foram combinadas&#10;em uma unica composicao visual."
+                align="center"
+                baseline="center"
+                wrap-count="46"
+                width="2.6"
+                line-height="44"
+                position="0 0 0.04"
+                color="#bbf7d0">
+            </a-text>
+        </a-entity>
+
+        <!-- ================= 3. TULIPA ================= -->
+        <a-entity position="4 0 0" rotation="0 90 0" gentle-sway="phase: 1.5" flower-decor="petalColor: #ef4444; petalCount: 6; petalRadius: 0.28; petalSize: 0.15; centerY: 2.2; leafColor: #2e8b57">
+            <a-cylinder position="0 1 0" radius="0.065" height="2" color="#2E8B57" roughness="0.7"></a-cylinder>
+            <a-cone class="clickable" toggle-popup="targetId: #obra3" position="0 2.2 0" radius-bottom="0.2" radius-top="0.42" height="0.68" color="#DC143C" roughness="0.55"></a-cone>
+            <a-box class="clickable" toggle-popup="targetId: #panel3" width="0.3" height="0.15" depth="0.03" color="#16a34a" position="0 1.1 -0.25" rotation="0 0 20">
+                <a-text value="info" align="center" color="#FFF" scale="0.6 0.6 0.6" position="0 0 -0.02" rotation="0 180 0"></a-text>
+            </a-box>
+        </a-entity>
+        <a-plane id="obra3" fit-aspect="mediaSelector: #art3; maxWidth: 1.85; maxHeight: 1.85" material="src: #art3; side: double; shader: flat" position="3.1 1.95 0" rotation="0 -90 0" width="1.4" height="0.9" visible="false" scale="0 0 0"></a-plane>
+        <a-entity id="panel3" position="3.1 3.1 0" rotation="0 -90 0" visible="false" scale="0 0 0">
+            <a-plane width="2.85" height="1.8" color="#052e16" opacity="0.96" material="side: double"></a-plane>
+            <a-text
+                value="Light Painting&#10;&#10;Esta obra e uma fotografia de light painting&#10;produzida no estudio da faculdade. Foi um dos&#10;trabalhos de que mais gostei de participar,&#10;embora o resultado final nao tenha saido&#10;exatamente como imaginei. A intencao era&#10;criar o desenho de uma rosa, mas o resultado&#10;ficou diferente do planejado. Mesmo assim, a&#10;experiencia foi muito divertida e enriquecedora."
+                align="center"
+                baseline="center"
+                wrap-count="45"
+                width="2.6"
+                line-height="42"
+                position="0 0 0.04"
+                color="#bbf7d0">
+            </a-text>
+        </a-entity>
+
+        <!-- ================= 4. ROSA ================= -->
+        <a-entity position="2.8 0 2.8" rotation="0 45 0" gentle-sway="phase: 2.1" flower-decor="petalColor: #f472b6; petalCount: 8; petalRadius: 0.38; petalSize: 0.16; centerY: 2.2; leafColor: #194d33">
+            <a-cylinder position="0 1 0" radius="0.065" height="2" color="#194d33" roughness="0.7"></a-cylinder>
+            <a-sphere class="clickable" toggle-popup="targetId: #obra4" position="0 2.2 0" radius="0.34" color="#FF69B4" roughness="0.5"></a-sphere>
+            <a-box class="clickable" toggle-popup="targetId: #panel4" width="0.3" height="0.15" depth="0.03" color="#16a34a" position="0 1.1 -0.25" rotation="0 0 20">
+                <a-text value="info" align="center" color="#FFF" scale="0.6 0.6 0.6" position="0 0 -0.02" rotation="0 180 0"></a-text>
+            </a-box>
+        </a-entity>
+        <a-plane id="obra4" fit-aspect="mediaSelector: #art4; maxWidth: 1.85; maxHeight: 1.85" material="src: #art4; side: double; shader: flat" position="2.2 1.95 2.2" rotation="0 -135 0" width="1.4" height="0.9" visible="false" scale="0 0 0"></a-plane>
+        <a-entity id="panel4" position="2.2 3.1 2.2" rotation="0 -135 0" visible="false" scale="0 0 0">
+            <a-plane width="2.85" height="1.8" color="#052e16" opacity="0.96" material="side: double"></a-plane>
+            <a-text
+                value="Tridimensional&#10;&#10;Ao contrario da obra anterior, nesta o que mais&#10;me agradou foi o resultado final. Nao fui&#10;responsavel por todo o processo de criacao,&#10;pois utilizei um site de modelagem 3D para&#10;adaptar uma obra ja existente da maneira que&#10;eu imaginava. Depois disso, a impressora 3D&#10;fez grande parte do trabalho, transformando&#10;a ideia em realidade."
+                align="center"
+                baseline="center"
+                wrap-count="45"
+                width="2.6"
+                line-height="42"
+                position="0 0 0.04"
+                color="#bbf7d0">
+            </a-text>
+        </a-entity>
+
+        <!-- ================= 5. ORQUÍDEA ================= -->
+        <a-entity position="0 0 4" rotation="0 0 0" gentle-sway="phase: 2.7" flower-decor="petalColor: #d8b4fe; petalCount: 6; petalRadius: 0.34; petalSize: 0.15; centerY: 2.2; leafColor: #255c25">
+            <a-cylinder position="0 1 0" radius="0.065" height="2" color="#255c25" roughness="0.7"></a-cylinder>
+            <a-sphere class="clickable" toggle-popup="targetId: #obra5" position="0 2.2 0" radius="0.24" color="#BA55D3" roughness="0.5"></a-sphere>
+            <a-box class="clickable" toggle-popup="targetId: #panel5" width="0.3" height="0.15" depth="0.03" color="#16a34a" position="0 1.1 -0.25" rotation="0 0 20">
+                <a-text value="info" align="center" color="#FFF" scale="0.6 0.6 0.6" position="0 0 -0.02" rotation="0 180 0"></a-text>
+            </a-box>
+        </a-entity>
+        <a-plane id="obra5" fit-aspect="mediaSelector: #art5; maxWidth: 1.85; maxHeight: 1.85" material="src: #art5; side: double; shader: flat" position="0 1.95 3.2" rotation="0 180 0" width="1.4" height="0.9" visible="false" scale="0 0 0"></a-plane>
+        <a-entity id="panel5" position="0 3.1 3.2" rotation="0 180 0" visible="false" scale="0 0 0">
+            <a-plane width="2.85" height="1.8" color="#052e16" opacity="0.96" material="side: double"></a-plane>
+            <a-text
+                value="Quebra-Cabeca&#10;&#10;Esta foi uma das obras de que mais gostei em&#10;todo o jardim. Alem de ter adorado o processo&#10;de criacao e o resultado final, tambem gostei&#10;do fato de ela ser interativa, permitindo que&#10;as pessoas participem da experiencia por meio&#10;do quebra-cabeca. Infelizmente, algumas pecas&#10;ja se perderam ao longo do caminho."
+                align="center"
+                baseline="center"
+                wrap-count="45"
+                width="2.6"
+                line-height="42"
+                position="0 0 0.04"
+                color="#bbf7d0">
+            </a-text>
+        </a-entity>
+
+        <!-- ================= 6. LÍRIO (VÍDEO YOUTUBE) ================= -->
+        <a-entity position="-2.8 0 2.8" rotation="0 315 0" gentle-sway="phase: 3.3" flower-decor="petalColor: #fef9c3; petalCount: 6; petalRadius: 0.36; petalSize: 0.16; centerY: 2.2; leafColor: #228b22">
+            <a-cylinder position="0 1 0" radius="0.065" height="2" color="#228B22" roughness="0.7"></a-cylinder>
+            <a-cone class="clickable" open-video-modal="url: https://www.youtube.com/embed/iqJpEDTaNCA?autoplay=1" position="0 2.2 0" radius-bottom="0.06" radius-top="0.38" height="0.58" color="#FFF8DC" roughness="0.55"></a-cone>
+            <a-box class="clickable" toggle-popup="targetId: #panel6" width="0.3" height="0.15" depth="0.03" color="#16a34a" position="0 1.1 -0.25" rotation="0 0 20">
+                <a-text value="info" align="center" color="#FFF" scale="0.6 0.6 0.6" position="0 0 -0.02" rotation="0 180 0"></a-text>
+            </a-box>
+        </a-entity>
+        <a-entity id="panel6" position="-2.2 2.9 2.2" rotation="0 135 0" visible="false" scale="0 0 0">
+            <a-plane width="2.85" height="1.8" color="#052e16" opacity="0.96" material="side: double"></a-plane>
+            <a-text
+                value="Serigrafia&#10;&#10;Esta obra apresenta o resultado final da criacao&#10;de uma tela para serigrafia. Infelizmente, nao&#10;consegui registrar com fotos ou videos o&#10;processo de montagem da tela, mas espero que&#10;o resultado final consiga mostrar um pouco do&#10;trabalho desenvolvido e de todo o cuidado&#10;envolvido em sua producao."
+                align="center"
+                baseline="center"
+                wrap-count="45"
+                width="2.6"
+                line-height="42"
+                position="0 0 0.04"
+                color="#bbf7d0">
+            </a-text>
+        </a-entity>
+
+        <!-- ================= 7. LAVANDA ================= -->
+        <a-entity position="-4 0 0" rotation="0 270 0" gentle-sway="phase: 3.9" flower-decor="petalColor: #c084fc; petalCount: 8; petalRadius: 0.28; petalSize: 0.13; centerY: 2.2; leafColor: #4b6f44">
+            <a-cylinder position="0 1 0" radius="0.065" height="2" color="#4B6F44" roughness="0.7"></a-cylinder>
+            <a-cylinder class="clickable" toggle-popup="targetId: #obra7" position="0 2.2 0" radius="0.16" height="0.62" color="#9932CC" roughness="0.6"></a-cylinder>
+            <a-box class="clickable" toggle-popup="targetId: #panel7" width="0.3" height="0.15" depth="0.03" color="#16a34a" position="0 1.1 -0.25" rotation="0 0 20">
+                <a-text value="info" align="center" color="#FFF" scale="0.6 0.6 0.6" position="0 0 -0.02" rotation="0 180 0"></a-text>
+            </a-box>
+        </a-entity>
+        <a-plane id="obra7" fit-aspect="mediaSelector: #art7; maxWidth: 1.85; maxHeight: 1.85" material="src: #art7; side: double; shader: flat" position="-3.1 1.95 0" rotation="0 90 0" width="1.4" height="0.9" visible="false" scale="0 0 0"></a-plane>
+        <a-entity id="panel7" position="-3.1 3.1 0" rotation="0 90 0" visible="false" scale="0 0 0">
+            <a-plane width="2.85" height="1.8" color="#052e16" opacity="0.96" material="side: double"></a-plane>
+            <a-text
+                value="Letra Capitular&#10;&#10;Nesta obra, cada aluno deveria escolher um tema&#10;(e acho que fica bem facil perceber qual foi o&#10;meu) e criar um icone, uma tag ou uma letra&#10;capitular para utiliza-la em um projeto visual.&#10;Minha escolha foi a letra capitular, pois eu ja&#10;havia trabalhado anteriormente com icones e&#10;tags. Por isso, decidi experimentar algo&#10;diferente e explorar uma nova forma de&#10;composicao grafica. Foi uma oportunidade&#10;interessante para desenvolver minha&#10;criatividade e ampliar meus conhecimentos em&#10;design."
+                align="center"
+                baseline="center"
+                wrap-count="45"
+                width="2.6"
+                line-height="38"
+                position="0 0 0.04"
+                color="#bbf7d0">
+            </a-text>
+        </a-entity>
+
+        <!-- ================= 8. PEÔNIA ================= -->
+        <a-entity position="-3.5 0 -2.2" rotation="0 225 0" gentle-sway="phase: 4.5" flower-decor="petalColor: #fb7185; petalCount: 10; petalRadius: 0.42; petalSize: 0.17; centerY: 2.2; leafColor: #2e6b30">
+            <a-cylinder position="0 1 0" radius="0.065" height="2" color="#2e6b30" roughness="0.7"></a-cylinder>
+            <a-sphere class="clickable" toggle-popup="targetId: #obra8" position="0 2.2 0" radius="0.33" color="#FF4500" roughness="0.5"></a-sphere>
+            <a-box class="clickable" toggle-popup="targetId: #panel8" width="0.3" height="0.15" depth="0.03" color="#16a34a" position="0 1.1 -0.25" rotation="0 0 20">
+                <a-text value="info" align="center" color="#FFF" scale="0.6 0.6 0.6" position="0 0 -0.02" rotation="0 180 0"></a-text>
+            </a-box>
+        </a-entity>
+        <a-plane id="obra8" fit-aspect="mediaSelector: #art8; maxWidth: 1.85; maxHeight: 1.85" material="src: #art8; side: double; shader: flat" position="-2.8 1.95 -1.8" rotation="0 45 0" width="1.4" height="0.9" visible="false" scale="0 0 0"></a-plane>
+        <a-entity id="panel8" position="-2.8 3.1 -1.8" rotation="0 45 0" visible="false" scale="0 0 0">
+            <a-plane width="2.85" height="1.8" color="#052e16" opacity="0.96" material="side: double"></a-plane>
+            <a-text
+                value="O Jardim&#10;&#10;E, por ultimo, o meu querido Jardim, onde voce&#10;esta agora. Nao apenas por reunir algumas das&#10;minhas obras favoritas, mas tambem por ser uma&#10;delas. Foi muito divertido criar este Jardim e&#10;poder apresentar, atraves dele, os trabalhos de&#10;que mais gostei durante o semestre. Cada obra&#10;aqui representa uma parte da minha trajetoria e&#10;das experiencias que vivi ao longo desse&#10;processo. Quem sabe, no futuro, eu volte para&#10;plantar mais algumas &quot;flores&quot; nele."
+                align="center"
+                baseline="center"
+                wrap-count="45"
+                width="2.6"
+                line-height="38"
+                position="0 0 0.04"
+                color="#bbf7d0">
+            </a-text>
+        </a-entity>
+
+    </a-scene>
+</body>
+</html>
